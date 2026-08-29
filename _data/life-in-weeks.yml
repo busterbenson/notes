@@ -591,6 +591,18 @@
     category: "work"
     tags: ["inkitt"]
 
+'2026-07-25':
+  - name: "Paddleboarding trip in Norway with friends"
+    desc: "5 days in Sognefjord"
+    category: "travel"
+    tags: [""]
+
+'2026-08-01':
+  - name: "Oslo, Sweden, and Copenhagen with Sarah"
+    desc: "August 1st through 10th"
+    category: "travel"
+    tags: ["sarah"]
+
 '2056-09-12': 
   - name: "☠️ My life expectancy expiration date"
     category: "self"
