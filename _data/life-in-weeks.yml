@@ -29,6 +29,12 @@
   - name: "I start at Woodbridge High School"
     category: "school"
 
+'1993-07-01':
+  - name: "I become a born-again Christian"
+    desc: "Not sure of the exact date of this, but it was during summer vacation. I was baptized and everything. My belief lasted about a year."
+    category: "religion"
+    tags: [""]
+
 '1993-10-30':
   - name: "💔 My father passes away"
     desc: "From complications with treatment for lung cancer."
