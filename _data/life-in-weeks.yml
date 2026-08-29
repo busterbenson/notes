@@ -591,9 +591,14 @@
     category: "work"
     tags: ["inkitt"]
 
+'2026-03-05':
+  - name: "I discover Claude Code"
+    category: "ai"
+    tags: [""]
+
 '2026-07-25':
   - name: "Paddleboarding trip in Norway with friends"
-    desc: "5 days in Sognefjord"
+    desc: "Bergen in July 25th, then Sognefjord July 27th-August 1st"
     category: "travel"
     tags: [""]
 
