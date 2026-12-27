@@ -3,10 +3,10 @@
  * Astronomical calculations for the Quirky Clock.
  * No DOM access — pure data in, data out.
  *
- * Dependencies: SunCalc (global), moment (global), ClockConfig
+ * Dependencies: SunCalc (global), moment (global), ClockConfig, ClockEphemeris
  */
 
-var ClockAstro = (function (SunCalc, moment, Config) {
+var ClockAstro = (function (SunCalc, moment, Config, Ephemeris) {
   'use strict';
 
   // ─── Utility: modulo that always returns positive ─────────────────
@@ -75,6 +75,9 @@ var ClockAstro = (function (SunCalc, moment, Config) {
     var phaseName = Config.moonPhaseNameFromFraction(moonPhaseFraction);
 
     return {
+      now: date,
+      lat: lat,
+      lng: lng,
       date: moment(date).format('YYYY-MM-DD'),
       sunrise: sunrise,
       sunset: sunset,
@@ -171,6 +174,67 @@ var ClockAstro = (function (SunCalc, moment, Config) {
     );
   }
 
+  // ─── The Dial's Horizon ──────────────────────────────────────────
+  //
+  // The horizon line is drawn from the sun's day: short in winter, long in
+  // summer. But every body has its own day. A full moon in December is up for
+  // 14 hours while the sun is up for 9. If all hands simply turned with the
+  // zodiac, only the sun's would cross the line on time.
+  //
+  // So each hand is placed by how far its body is through its OWN trip across
+  // the sky, its "share":
+  //    0 = at its highest      ±1 = on the horizon      ±2 = at its lowest
+  //   (negative = climbing, positive = sinking)
+  // and ±1 always lands exactly on the drawn line.
+
+  /** Share of the trip, from an hour angle and the hour angle of setting. */
+  function shareOfTrip(hourAngle, halfArc) {
+    var a = Math.abs(hourAngle);
+    var share = a < halfArc ? a / halfArc : 1 + (a - halfArc) / (180 - halfArc);
+    return hourAngle < 0 ? -share : share;
+  }
+
+  function clampArc(halfArc) {
+    return Math.max(Config.ARC_MIN, Math.min(Config.ARC_MAX, halfArc));
+  }
+
+  /** Share of the trip for a point on the zodiac, seen from this place and time. */
+  function shareOfPoint(lon, lat, riseAltitude, seasonalData) {
+    var local = Ephemeris.localPosition(lon, lat, seasonalData.now, seasonalData.lng);
+    var arc = clampArc(Ephemeris.halfArc(local.declination, riseAltitude, seasonalData.lat));
+    return shareOfTrip(local.hourAngle, arc);
+  }
+
+  /**
+   * Angle from the top of the dial at which something this far from the center
+   * (reach, 0-1) meets the horizon curve. At the rim that is the sunset mark
+   * itself. Further in, the curve has bent toward the center.
+   *
+   * The curve drawn by ClockHorizon is x = k·sin(half), y = k²·cos(half),
+   * so this solves x² + y² = reach² for k.
+   */
+  function horizonAngleAt(half, reach) {
+    var sinHalf = Math.sin(half * Math.PI / 180);
+    var cosHalf = Math.cos(half * Math.PI / 180);
+    var s2 = sinHalf * sinHalf;
+    var c2 = Math.max(cosHalf * cosHalf, 1e-9);
+    var k = Math.sqrt((Math.sqrt(s2 * s2 + 4 * c2 * reach * reach) - s2) / (2 * c2));
+    return Math.atan2(sinHalf, cosHalf * k) * 180 / Math.PI;
+  }
+
+  /** Dial angle (0-360, 0 = top, clockwise) for a share of the trip. */
+  function shareToDial(share, half, reach) {
+    var a = Math.abs(share);
+    var line = horizonAngleAt(half, reach);
+    var angle = a < 1 ? a * line : line + (a - 1) * (180 - line);
+    return posMod(share < 0 ? -angle : angle, 360);
+  }
+
+  function handReach(token, line) {
+    var r = Config.HAND_REACH[token] || Config.HAND_REACH.planet;
+    return r.base + r.perLine * line;
+  }
+
   // ─── 3. Compute Plot Positions ───────────────────────────────────
   /**
    * Given seasonal data, planet positions, and current time,
@@ -212,6 +276,9 @@ var ClockAstro = (function (SunCalc, moment, Config) {
       solarNoon: { degrees: solarNoonMoment }
     };
 
+    // Half of the sun's day on the dial: the horizon sits at ±half
+    var half = clampArc(posMod(sunsetMoment, 360));
+
     // ── Step C: Sun position ────────────────────────────────────────
     var sun = findPlanet(planets, 'Sun');
     if (!sun) {
@@ -224,13 +291,13 @@ var ClockAstro = (function (SunCalc, moment, Config) {
       token: 'sun',
       eclipticLongitude: sun ? sun.eclipticLongitude : 0,
       relativeToSunDeg: 0,
-      degrees: posMod(plotOffset, 360),
+      degrees: 0,             // set in step D, once we know the hand's length
+      timeDegrees: posMod(plotOffset, 360), // turns evenly with time; sets the sky color
       isAboveHorizon: false,
       isVisible: false,
       isRetrograde: false,
       line: 0
     };
-    sunPlot.isAboveHorizon = isAboveHorizon(sunPlot.degrees);
 
     // ── Step D: Compute sun's concentric line (seasonal) ────────────
     var doy = dayOfYear(new Date(seasonalData.date));
@@ -240,6 +307,10 @@ var ClockAstro = (function (SunCalc, moment, Config) {
     sunPlot.line = Math.max(Config.LINE_MIN, Math.min(Config.LINE_MAX,
       Math.round(Config.SUN_LINE_AMPLITUDE * seasonalFactor)));
 
+    var sunShare = shareOfTrip(Ephemeris.wrap180(sunPlot.timeDegrees), half);
+    sunPlot.degrees = shareToDial(sunShare, half, handReach('sun', sunPlot.line));
+    sunPlot.isAboveHorizon = Math.abs(sunShare) < 1;
+
     // ── Step E: Constellations ──────────────────────────────────────
     // The constellation ring image has the zodiac running counter-clockwise
     // (natural sky view). To align it so that the sun's current zodiac sign
@@ -247,11 +318,18 @@ var ClockAstro = (function (SunCalc, moment, Config) {
     //   sunPlot.degrees + sun.eclipticLongitude
     // This ensures ecliptic longitude L maps to the correct clock angle
     // for all bodies simultaneously.
+    //
+    // That is the even ring. The hands follow each body's own day, so the ring
+    // is then bent to match (see ClockConstellations), using shareAt.
     var ariesRelative = sun ? posMod(360 - sun.eclipticLongitude, 360) : 0;
     var constellations = {
       name: 'Constellations',
       token: 'constellations',
-      degrees: posMod(sunPlot.degrees + sun.eclipticLongitude, 360)
+      degrees: posMod(sunPlot.timeDegrees + sun.eclipticLongitude, 360),
+      half: half,
+      shareAt: function (longitude) {
+        return shareOfPoint(longitude, 0, Config.RISE_ALTITUDE.planet, seasonalData);
+      }
     };
 
     // ── Step F: Plot each planet ────────────────────────────────────
@@ -265,25 +343,22 @@ var ClockAstro = (function (SunCalc, moment, Config) {
       // Degrees relative to sun on the ecliptic
       var degreesFromSun = posMod(planet.eclipticLongitude - sun.eclipticLongitude, 360);
 
-      // Clock angle: sun's ecliptic offset minus planet's, plus the time offset
-      var planetClockDeg = posMod(
-        (sun.eclipticLongitude - planet.eclipticLongitude) + plotOffset,
-        360
-      );
-
-      var aboveHorizon = isAboveHorizon(planetClockDeg);
-      var visible = false;
-      if (aboveHorizon && !sunPlot.isAboveHorizon) {
-        // Planet is up and sun is down → potentially visible
-        // Give 10° buffer from horizon for visibility
-        if (planetClockDeg > 280 || planetClockDeg < 80) {
-          visible = true;
-        }
-      }
-
       var line = computePlanetLine(token, planet.eclipticLongitude,
                                     new Date(seasonalData.date),
                                     seasonalFactor, sunPlot.line, seasonalData.moon);
+
+      // Clock angle: how far the body is through its own trip across the sky
+      var share = shareOfPoint(
+        planet.eclipticLongitude,
+        Ephemeris.position(token, seasonalData.now).lat,
+        token === 'moon' ? Config.RISE_ALTITUDE.moon : Config.RISE_ALTITUDE.planet,
+        seasonalData
+      );
+      var planetClockDeg = shareToDial(share, half, handReach(token, line));
+
+      var aboveHorizon = Math.abs(share) < 1;
+      // Planet is up and sun is down → potentially visible, once clear of the horizon
+      var visible = Math.abs(share) < 0.9 && !sunPlot.isAboveHorizon;
 
       plots[token] = {
         name: planet.name,
@@ -324,12 +399,6 @@ var ClockAstro = (function (SunCalc, moment, Config) {
     // Compute midnight offset so that sunset maps to 90°
     var midnightDeg = posMod(Config.SUNSET_PIN_DEGREES - sunsetDeg, 360);
     return posMod(midnightDeg + momentDeg, 360);
-  }
-
-  // ─── Helper: is a clock angle above the horizon? ─────────────────
-  // Top of the clock (0° / 360°) = above. Left/right (90°/270°) = horizon.
-  function isAboveHorizon(degrees) {
-    return degrees > 270 || degrees < 90;
   }
 
   // ─── Helper: find a planet by name in the API array ──────────────
@@ -435,40 +504,17 @@ var ClockAstro = (function (SunCalc, moment, Config) {
     return clampLine(sunLine + Math.round(factor * range));
   }
 
-  // ─── 4. Local Planet Position Estimator (fallback) ───────────────
+  // ─── 4. Local Planet Positions (fallback) ────────────────────────
   /**
-   * Estimates ecliptic longitudes for all planets using mean orbital elements.
-   * Uses J2000.0 epoch (2000-01-01 12:00 TT) as reference and mean daily motion.
-   * Accuracy: ~1-5° for inner planets, ~1-2° for outer planets over a few years.
-   * Good enough for clock arm sizing when the API is unavailable.
+   * Positions for all bodies without the API, in the same shape it returns.
    */
   function estimatePlanetaryPositions(date) {
-    // Days since J2000.0 epoch (2000-01-01 12:00 UTC)
-    var j2000 = new Date(Date.UTC(2000, 0, 1, 12, 0, 0));
-    var daysSinceJ2000 = (date.getTime() - j2000.getTime()) / 86400000;
-
-    // Mean orbital elements at J2000.0: longitude at epoch + mean daily motion
-    // Sources: Meeus "Astronomical Algorithms", JPL approximate positions
-    var bodies = [
-      { name: 'Sun',     token: 'sun',     L0: 280.460,  rate: 0.9856474 },  // Earth's orbital motion as seen from Earth
-      { name: 'Moon',    token: 'moon',    L0: 218.316,  rate: 13.176396 },  // Moon's mean longitude
-      { name: 'Mercury', token: 'mercury', L0: 252.251,  rate: 4.0923344 },
-      { name: 'Venus',   token: 'venus',   L0: 181.980,  rate: 1.6021302 },
-      { name: 'Mars',    token: 'mars',    L0: 355.433,  rate: 0.5240208 },
-      { name: 'Jupiter', token: 'jupiter', L0: 34.351,   rate: 0.0831294 },
-      { name: 'Saturn',  token: 'saturn',  L0: 50.077,   rate: 0.0334442 },
-      { name: 'Uranus',  token: 'uranus',  L0: 314.055,  rate: 0.0117260 },
-      { name: 'Neptune', token: 'neptune', L0: 304.349,  rate: 0.0059540 },
-      { name: 'Pluto',   token: 'pluto',   L0: 238.929,  rate: 0.0039780 }
-    ];
-
-    return bodies.map(function (b) {
-      var longitude = posMod(b.L0 + b.rate * daysSinceJ2000, 360);
+    return Config.PLANETS.map(function (p) {
       return {
-        name: b.name,
-        token: b.token,
-        eclipticLongitude: longitude,
-        isRetrograde: false  // Can't easily determine from mean elements alone
+        name: p.name,
+        token: p.token,
+        eclipticLongitude: Ephemeris.position(p.token, date).lon,
+        isRetrograde: Ephemeris.isRetrograde(p.token, date)
       };
     });
   }
@@ -484,7 +530,8 @@ var ClockAstro = (function (SunCalc, moment, Config) {
     getPlanetaryPositions: getPlanetaryPositions,
     estimatePlanetaryPositions: estimatePlanetaryPositions,
     computeEclipticLatitude: computeEclipticLatitude,
-    computePlotPositions: computePlotPositions
+    computePlotPositions: computePlotPositions,
+    horizonAngleAt: horizonAngleAt
   };
 
-})(SunCalc, moment, ClockConfig);
+})(SunCalc, moment, ClockConfig, ClockEphemeris);

@@ -149,6 +149,12 @@ max_width: true
     transition: none; /* JS enables transition after first render */
   }
 
+  #constellations-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
   /* ─── Horizon canvas ──────────────────────────────────────────── */
   #horizon-canvas {
     position: absolute;
@@ -271,7 +277,7 @@ max_width: true
       <!-- Special hands -->
       <div id="hand-sunrise"></div>
       <div id="hand-sunset"></div>
-      <div id="hand-constellations"></div>
+      <div id="hand-constellations"><canvas id="constellations-canvas"></canvas></div>
 
       <!-- Horizon canvas overlay -->
       <canvas id="horizon-canvas"></canvas>
@@ -352,8 +358,10 @@ max_width: true
      (jQuery, moment.js, SunCalc are loaded by head.html)
      ═══════════════════════════════════════════════════════════════════ -->
 <script src="/assets/js/clock13/clock13-config.js?v={{ site.time | date: '%s' }}"></script>
+<script src="/assets/js/clock13/clock13-ephemeris.js?v={{ site.time | date: '%s' }}"></script>
 <script src="/assets/js/clock13/clock13-astro.js?v={{ site.time | date: '%s' }}"></script>
 <script src="/assets/js/clock13/clock13-horizon.js?v={{ site.time | date: '%s' }}"></script>
+<script src="/assets/js/clock13/clock13-constellations.js?v={{ site.time | date: '%s' }}"></script>
 <script src="/assets/js/clock13/clock13-render.js?v={{ site.time | date: '%s' }}"></script>
 <script src="/assets/js/clock13/clock13.js?v={{ site.time | date: '%s' }}"></script>
 <script>

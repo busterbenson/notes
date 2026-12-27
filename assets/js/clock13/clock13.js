@@ -29,6 +29,7 @@ var ClockApp = (function ($, moment, Config, Astro, Render) {
     apiUserId: null,
     apiKey: null,
     refreshTimer: null,
+    resizeTimer: null,
     lastRefreshTime: null,   // timestamp of the last successful refresh (for drift detection)
     currentXHR: null         // reference to in-flight API call (for cancellation)
   };
@@ -79,6 +80,9 @@ var ClockApp = (function ($, moment, Config, Astro, Render) {
       if (typeof ClockHorizon !== 'undefined') {
         ClockHorizon.redraw();
       }
+      // The stars stretch with the page, so sharpen them once it settles
+      clearTimeout(state.resizeTimer);
+      state.resizeTimer = setTimeout(ClockConstellations.redraw, 200);
     });
     requestUpdate();
   }
