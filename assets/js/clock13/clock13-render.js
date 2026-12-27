@@ -3,7 +3,8 @@
  * DOM rendering for the Quirky Clock.
  * All jQuery / DOM manipulation lives here.
  *
- * Dependencies: jQuery ($), ClockConfig, ClockAstro (for utility fns)
+ * Dependencies: jQuery ($), ClockConfig, ClockAstro (for utility fns),
+ *   ClockHorizon, ClockConstellations
  */
 
 var ClockRender = (function ($, Config, Astro) {
@@ -43,6 +44,12 @@ var ClockRender = (function ($, Config, Astro) {
     return result;
   }
 
+  // A tenth of a degree is 24 seconds on this dial. Whole degrees would put a
+  // hand up to two minutes away from its rise or set.
+  function toTenth(degrees) {
+    return Math.round(degrees * 10) / 10;
+  }
+
   // ─── Scale the clock to be a square (viewport-aware) ────────────
   function scaleClockToSquare() {
     var canvas = $('#clock-canvas');
@@ -64,7 +71,7 @@ var ClockRender = (function ($, Config, Astro) {
   function renderClock(result, moonData) {
     renderMomentHands(result.moments, result.constellations);
     renderPlanetHands(result.plots, result.handOrder, moonData);
-    renderBackground(result.plots.sun.degrees,
+    renderBackground(result.plots.sun.timeDegrees,
                      result.moments.sunrise.degrees,
                      result.moments.sunset.degrees);
 
@@ -102,23 +109,23 @@ var ClockRender = (function ($, Config, Astro) {
     var sunriseAngle = smoothAngle('hand-sunrise', moments.sunrise.degrees);
     $('#hand-sunrise')
       .css('background-image', "url('" + Config.IMAGE_BASE + "/v2/sun/sunrise.png')")
-      .css('transform', 'rotate(' + Math.round(sunriseAngle) + 'deg)')
+      .css('transform', 'rotate(' + toTenth(sunriseAngle) + 'deg)')
       .css('z-index', 50);
 
     // Sunset hand (same image, different angle)
     var sunsetAngle = smoothAngle('hand-sunset', moments.sunset.degrees);
     $('#hand-sunset')
       .css('background-image', "url('" + Config.IMAGE_BASE + "/v2/sun/sunrise.png')")
-      .css('transform', 'rotate(' + Math.round(sunsetAngle) + 'deg)')
+      .css('transform', 'rotate(' + toTenth(sunsetAngle) + 'deg)')
       .css('z-index', 50);
 
     // Constellations ring (behind everything else, but still above clock bg)
     var constAngle = smoothAngle('hand-constellations', constellations.degrees);
     $('#hand-constellations')
-      .css('background-image', "url('" + Config.IMAGE_BASE + "/v2/constellations.png')")
-      .css('transform', 'rotate(' + Math.round(constAngle) + 'deg)')
+      .css('transform', 'rotate(' + toTenth(constAngle) + 'deg)')
       .css('z-index', 2)
       .css('opacity', 0.8);
+    ClockConstellations.render(constellations, toTenth(constAngle));
   }
 
   // ─── Render planet hands (rotation + images) ─────────────────────
@@ -152,7 +159,7 @@ var ClockRender = (function ($, Config, Astro) {
       var handKey = 'hand-' + order;
       var labelKey = 'label-hand-' + order;
       var angle = smoothAngle(handKey, plot.degrees);
-      var rotateStr = 'rotate(' + Math.round(angle) + 'deg)';
+      var rotateStr = 'rotate(' + toTenth(angle) + 'deg)';
 
       $(handId)
         .css('background-image', "url('" + imagePath + "')")
@@ -165,7 +172,7 @@ var ClockRender = (function ($, Config, Astro) {
         var labelAngle = smoothAngle(labelKey, plot.degrees);
         $(labelId)
           .css('background-image', "url('" + Config.IMAGE_BASE + "/v2/planets/" + token + "-label.png')")
-          .css('transform', 'rotate(' + Math.round(labelAngle) + 'deg)')
+          .css('transform', 'rotate(' + toTenth(labelAngle) + 'deg)')
           .css('z-index', 10)
           .css('opacity', 0.7);
       }

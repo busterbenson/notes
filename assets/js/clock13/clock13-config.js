@@ -39,6 +39,31 @@ var ClockConfig = (function () {
     venus: 47
   };
 
+  // ─── Hand Lengths ─────────────────────────────────────────────────
+  // How far each body sits from the center, as a share of the clock's radius,
+  // measured from the hand images: base + perLine × line.
+  // The horizon is curved, so where a hand meets it depends on its length.
+  var HAND_REACH = {
+    sun:    { base: 0.7775, perLine: 0.0125 },
+    moon:   { base: 0.779,  perLine: 0.0125 },
+    planet: { base: 0.7775, perLine: 0.0375 }
+  };
+
+  // ─── Rising and Setting ───────────────────────────────────────────
+  // Altitude (degrees) of a body's center when it officially rises or sets.
+  // Air bends light, so things show up while still a little below the horizon.
+  // The moon is so close that seeing it from the ground, not from the Earth's
+  // center, outweighs that.
+  var RISE_ALTITUDE = {
+    moon:   0.125,
+    planet: -0.567
+  };
+
+  // Near the poles a body can stay up (or down) all day. Keep every arc inside
+  // these limits so that its hand still goes around.
+  var ARC_MIN = 12;
+  var ARC_MAX = 168;
+
   // ─── Planet Metadata ──────────────────────────────────────────────
   // Order determines rendering order (first = innermost / highest z-index)
   var PLANETS = [
@@ -134,6 +159,10 @@ var ClockConfig = (function () {
     SUN_LINE_AMPLITUDE: SUN_LINE_AMPLITUDE,
     PLANET_LINE_RANGES: PLANET_LINE_RANGES,
     MAX_ELONGATION: MAX_ELONGATION,
+    HAND_REACH: HAND_REACH,
+    RISE_ALTITUDE: RISE_ALTITUDE,
+    ARC_MIN: ARC_MIN,
+    ARC_MAX: ARC_MAX,
     PLANETS: PLANETS,
     INNER_PLANETS: INNER_PLANETS,
     OUTER_PLANETS: OUTER_PLANETS,
