@@ -1,0 +1,131 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Rungless Ladder · 01</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf8f1;color:#192d32;font:15px system-ui}main{max-width:890px;width:94%;margin:auto;min-height:96svh;display:flex;flex-direction:column;justify-content:space-between;padding:3vh 0}header,footer,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}header,footer{border-bottom:1px solid #c3c7bd;padding:12px 0;font:12px monospace;letter-spacing:1px}footer{border-top:1px solid #c3c7bd;border-bottom:none}button{background:none;border:1px solid #b8c0b6;border-radius:30px;color:inherit;padding:10px 16px;cursor:pointer;font:inherit}button:hover,button.active{background:#192d32;color:white}button:disabled{opacity:.3;cursor:default}section{padding:20px 0;text-align:center}h1{font:normal clamp(27px,5vw,47px) Georgia;margin:0 0 22px;letter-spacing:-.035em}.board{display:grid;grid-template-columns:15% 1fr 1fr;gap:6px;align-items:center}.cell{position:relative;border:1px solid transparent;border-radius:5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;height:clamp(142px,24vh,223px);background:#dfeee7;font:clamp(17px,2.6vw,25px) Georgia;padding:8px}.cell:nth-child(3n){background:#f5e3d6}.cell:hover,.cell.active{color:inherit;border-color:currentColor;background:#fffdf6}.cell svg{width:100%;height:50%;max-height:92px}.axis{font-size:14px;font-weight:550;padding:6px 0}.side{text-align:right;margin-right:9px}small{font:12px monospace;letter-spacing:1px}.answer{font-size:16px;line-height:1.35}#stage{min-height:240px}.row{justify-content:center;flex-wrap:wrap;margin:18px 0}nav button{border:0;border-radius:4px}svg{max-width:100%;overflow:visible}.hide .label{visibility:hidden}#wave{width:100%;display:block}input{width:55%;accent-color:#cc3d30}.dot{border:none;background:#cc3d30;border-radius:50%;height:68px;width:68px;display:block;margin:32px auto}.dot:hover{background:#cc3d30}.place{border:1px dashed #80928c}.place.active{border:2px solid #192d32}.place i{display:block;width:24px;height:24px;background:#cc3d30;border-radius:50%}
+@media(max-width:580px){.axis{font-size:12px}.board{grid-template-columns:26px 1fr 1fr}.side{writing-mode:vertical-rl;transform:rotate(180deg)}button{padding:10px}.cell{height:180px}.answer{font-size:14px}header,footer{letter-spacing:0}small{font-size:10px}nav{gap:2px}}
+.piece{transition:transform .6s ease-in-out;transform:translateX(var(--offset))}.active .piece{transform:translateX(0)}.ruler{height:auto!important;max-height:78px!important}.cell.active .ruler{color:white}@media(prefers-reduced-motion:reduce){.piece{transition:none}}header{flex-wrap:wrap}header .row{margin:0 0 0 auto}header a{color:inherit;letter-spacing:0;text-underline-offset:3px;padding:10px 4px}header a:hover{color:#b53223}</style>
+<main><header><span>RUNGLESS LADDER / V.13</span><div class="row"><a href="./" onclick="location.reload();return false">↻ Refresh</a><button id="labels">Hide labels</button></div></header><section id="stage"></section><footer><button id="prev" aria-label="Previous">←</button><nav></nav><button id="next" aria-label="Next">→</button></footer></main>
+<script>
+const $=s=>document.querySelector(s), stage=$('#stage')
+let counts=[4,1];let page=0,choices=[-1,-1],mode=1,frame,playing=false,t=0
+const examples=[
+[['How many quarter-inch pieces make an inch?','4 × ¼″ = 1″','↓'],['How many times can you halve an inch?','No last cut.','↗'],['What’s the RGB value of an inch?','The mark has a color. Length itself doesn’t.','×'],['What’s the natural vibration frequency of an inch?','An inch-long string can vibrate. Length itself can’t.','↓ kg']],
+[['6 as two primes?','3 + 3','6'],['Every even integer ≥ 4 as two primes?','Goldbach’s conjecture.','∞'],['Weight of six?','Ink has mass. Six doesn’t.','6 kg'],['Mass gained by proving a conjecture?','Truth has no mass.','∴ kg']]]
+let elapsed=0,last=null,loopId,paused=matchMedia('(prefers-reduced-motion: reduce)').matches
+function halves(){
+return '<svg class="ruler" viewBox="0 0 240 72" aria-hidden="true"><defs><clipPath id="inch"><rect x="40" y="6" width="160" height="24"/></clipPath></defs><g clip-path="url(#inch)"><g id="parts">'+[0,1,2,3].map((k)=>'<rect x="'+(200-160/2**k)+'" y="6" width="'+160/2**(k+1)+'" height="24" fill="'+(k%2?'#5fa897':'#166458')+'"/>').join('')+'<rect id="remaining" x="40" y="6" width="160" height="24" fill="#ce492f"/></g></g><path d="M40 34v7H200v-7" stroke="currentColor" fill="none"/><text id="fraction" x="120" y="63" text-anchor="middle" font-size="16" fill="currentColor"></text></svg>'}
+function renderCut(){
+let u=elapsed%6000,step=Math.min(4,Math.floor(u/1100)),n=4*Math.floor(elapsed/6000)+step
+let ease=x=>x*x*(3-2*x),progress=step===4?0:ease(Math.max(0,(u%1100-650)/450))
+let w=160*(1-progress/2)/2**step,z=2**(4*ease(Math.min(1,Math.max(0,(u-4850)/1150))))
+$('#remaining').setAttribute('x',200-w);$('#remaining').setAttribute('width',w)
+$('#parts').setAttribute('transform','translate('+(200-200*z)+' 0) scale('+z+' 1)')
+let value=n===0?'1':n<13?'1/'+2**n:'2⁻'+String(n).split('').map(x=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[+x]).join('')
+let label=value+'″'
+if($('#fraction').textContent!==label)$('#fraction').textContent=label
+}
+function animateCut(now){
+if(paused||page!==0||counts[0]<2)return
+if(last!==null)elapsed+=Math.min(100,now-last)
+last=now;renderCut();loopId=requestAnimationFrame(animateCut)
+}
+function syncCut(){
+cancelAnimationFrame(loopId);last=null
+if(page!==0||counts[0]<2)return
+$('#remaining').closest('button').setAttribute('aria-label','How many times can you halve an inch? '+(paused?'Restart from one inch':'Pause'))
+renderCut();if(!paused)loopId=requestAnimationFrame(animateCut)
+}
+let vibId,phase=0,freq=3
+function syncVibration(){
+ cancelAnimationFrame(vibId)
+ const line=document.getElementById('vibration')
+ if(!line||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ let prev,age=0,duration=0,from=freq,to=freq
+ function move(now){
+  const dt=prev===undefined?0:Math.min(.06,(now-prev)/1000)
+  prev=now;age+=dt
+  if(age>=duration){from=freq;to=1.3+Math.random()*5.7;duration=1.1+Math.random()*2.4;age=0}
+  const u=age/duration
+  freq=from+(to-from)*u*u*(3-2*u)
+  phase=(phase+dt*(1.1+freq*1.12))%(Math.PI*2)
+  let path=''
+  for(let j=0;j<=160;j++){
+   const x=j/160,y=28-18*Math.sin(2*Math.PI*freq*(x-.5)+phase)*Math.min(1,j/9,(160-j)/9)
+   path+=(j?'L':'M')+(40+j)+' '+y.toFixed(2)
+  }
+  line.setAttribute('d',path)
+  vibId=requestAnimationFrame(move)
+ }
+ vibId=requestAnimationFrame(move)
+}
+const initialRGB=[213,61,75]
+function scanner(){
+return `<svg viewBox="0 0 336 98" aria-hidden="true">
+${initialRGB.map((v,i)=>`<g transform="translate(${226+i*44} 0)" text-anchor="middle" font-family="monospace" font-size="15" fill="currentColor"><text y="15">${'RGB'[i]}</text><rect x="-13" y="21" width="26" height="54" rx="3" fill="#192d32" opacity=".09"/><rect id="meter${i}" x="-13" width="26" height="${54*v/255}" y="${75-54*v/255}" rx="2" fill="${['#da3440','#159454','#2868df'][i]}"/><text id="val${i}" y="93">${v}</text></g>`).join('')}
+<g transform="translate(-16 0)">
+<rect id="ink" x="40" y="36" width="160" height="14" fill="rgb(213,61,75)"/>
+<path d="M40 54v7h66m28 0h66v-7" fill="none" stroke="currentColor"/>
+<text x="120" y="67" font-size="16" text-anchor="middle" fill="currentColor">1″</text>
+</g></svg>`}
+let scanId
+function syncScanner(){
+ cancelAnimationFrame(scanId)
+ const ink=document.getElementById('ink')
+ if(!ink||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ const channels=initialRGB.map((v,i)=>({v,from:v,to:[17,254,232][i],time:0,duration:[1900,2800,1200][i],bar:document.getElementById('meter'+i),num:document.getElementById('val'+i)}))
+ let start
+ function sweep(now){
+  start??=now
+  const rgb=channels.map(c=>{
+   let p=(now-start-c.time)/c.duration
+   if(p>=1){c.from=c.to;c.to=Math.round(Math.random()*255);c.time=now-start;c.duration=900+1900*Math.random();p=0}
+   let v=Math.round(c.from+(c.to-c.from)*p*p*(3-2*p))
+   if(v!==c.v){let h=54*v/255;c.bar.setAttribute('height',h);c.bar.setAttribute('y',75-h);c.num.textContent=String(v);c.v=v}
+   return v
+  })
+  ink.setAttribute('fill','rgb('+rgb.join(',')+')')
+  scanId=requestAnimationFrame(sweep)
+ }
+ scanId=requestAnimationFrame(sweep)
+}
+function icon(m,i,v){
+if(!m&&i===2)return scanner()
+
+if(!m&&i===1)return halves(0)
+if(!m&&i===3)return '<svg viewBox="0 0 240 76" aria-hidden="true"><path id="vibration" d="M40 28q10 -38 20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0" stroke="#ad4d32" fill="none" stroke-width="3"/><path d="M40 51v9H200v-9" stroke="currentColor" fill="none"/></svg>'
+
+if(!m&&!i)return '<svg class="ruler" viewBox="0 0 240 78" aria-hidden="true">'+[0,1,2,3].map(j=>'<rect class="piece" style="--offset:'+((j-1.5)*14)+'px" x="'+(40+j*40)+'" y="8" width="40" height="20" fill="'+(j%2?'#58a696':'#166458')+'"/>').join('')+'<g stroke="#244947"><path d="M40 36H200"/>'+Array.from({length:17},(_,k)=>'<path d="M'+(40+10*k)+' 36v'+(k%4?6:14)+'"/>').join('')+'</g><g fill="#244947" font-size="16" text-anchor="middle"><text x="40" y="69">0</text><text x="200" y="69">1″</text></g></svg>'
+
+let art=m||i===3?'<text x="0" y="17" fill="currentColor" stroke="none" text-anchor="middle" font-family="Georgia" font-size="52">'+v+'</text>':'<circle r="40"/><ellipse rx="18" ry="40"/><ellipse rx="40" ry="15"/>'
+if(!m&&i<3)art+='<g fill="#192d32" stroke="#192d32">'+(i===2?'<path d="M-10 -10L10 10M10 -10L-10 10" stroke-width="5"/>':Array.from({length:i?8:1},(_,k)=>'<path transform="rotate('+45*k+')" d="M0 0V32M-4 26L0 32 4 26" stroke-width="3"/>').join(''))+'<circle r="3"/></g>'
+return '<svg aria-hidden="true" viewBox="-85 -45 170 90" stroke="#81a99b" fill="none">'+art+'</svg>'}
+function board(m,final){
+let a='<div class="board"><div></div>'+ ['Coherent','Incoherent'].map(x=>'<div class="axis">'+x+'</div>').join('')
+let rows=m?['Looks hard','Looks easy']:['Strange','Normal'];
+[1,3,0,2].forEach((i,pos)=>{let [q,r,v]=examples[m][i];
+if(pos%2===0)a+='<div class="axis side">'+rows[pos/2]+'</div>'
+if(!final&&i>=counts[m]){a+='<div class="cell" style="opacity:.27" aria-hidden="true"></div>';return}
+a+=final?'<button aria-label="Place in quadrant '+rows[Math.floor(pos/2)]+' '+(pos%2?'incoherent':'coherent')+'" class="cell place '+(i===choices[mode]?'active':'')+'" onclick="choices[mode]='+i+';draw()">'+(i===choices[mode]?'<i></i>':'+')+'</button>':'<button class="cell" aria-label="'+q+'" onclick="flip(this,'+i+')">'+icon(m,i,v)+'<span class="label">'+q+'</span></button>'})
+return a+'</div>'}
+function flip(b,i){if(page===0&&i===1){
+if(paused)elapsed=0;paused=!paused;syncCut();return}
+let [q,r,v]=examples[page][i];b.classList.toggle('active');if(!page&&!i){let on=b.classList.contains('active');b.querySelector('span').textContent=on?r:q;b.setAttribute('aria-label',on?r:q);return}b.innerHTML=b.classList.contains('active')?'<small>'+(page===1&&i===1?'UNRESOLVED':'RESOLVED')+'</small><span class="answer">'+r+'</span>':icon(page,i,v)+'<span class="label">'+q+'</span>';if(!page&&i===3)syncVibration();if(!page&&i===2)syncScanner()}
+function wave(){
+let out=''
+for(let j=0;j<5;j++)for(let k=0;k<19;k++){
+let x=40+k*40,y=115+j*53-42*Math.exp(-Math.pow((k-t)/1.65,2)),red=k===9&&j===2
+out+='<g transform="translate('+x+' '+y+')" fill="'+(red?'#cc3d30':'#244947')+'"><rect x="-9" y="0" width="18" height="23" rx="7"/><circle cy="-10" r="7"/></g>'}
+$('#wave').innerHTML=out;$('#slider').value=t}
+function tick(){if(!playing)return;t+=.06;if(t>22)t=-4;wave();frame=requestAnimationFrame(tick)}
+function play(){playing=!playing;$('#play').textContent=playing?'Pause':'Play';if(playing)tick();else cancelAnimationFrame(frame)}
+function draw(){cancelAnimationFrame(frame);playing=false
+$('nav').innerHTML=['01','02','03','04'].map((v,i)=>'<button class="'+(page===i?'active':'')+'" onclick="page='+i+';draw()">'+v+'</button>').join('')
+$('#prev').disabled=!page;$('#next').disabled=page===3
+if(page<2)stage.innerHTML='<h1>'+(page?'Difficulty':'Familiarity')+' × coherence</h1>'+board(page,false)+'<div class="row"><button onclick="counts[page]--;draw()" '+(counts[page]===1?'disabled':'')+'>−</button><small>'+counts[page]+' / 4</small><button onclick="counts[page]++;draw()" '+(counts[page]===4?'disabled':'')+'>+ Example</button></div>'
+if(page===2){stage.innerHTML='<h1>One fan ↑ &nbsp; One wave →</h1><svg id="wave" viewBox="0 0 800 390" role="img" aria-label="Stadium wave with one red fan"></svg><div class="row"><button id="play" onclick="play()">Play</button><input id="slider" aria-label="Wave position" type=range min="-4" max="22" step=".01" oninput="if(playing)play();t=+this.value;wave()"><button onclick="page=3;draw()">Red dot →</button></div>';wave();if(!matchMedia('(prefers-reduced-motion: reduce)').matches)play()}
+if(page===3)stage.innerHTML='<h1>Matter → felt experience?</h1><div class="row">'+['Familiarity','Difficulty'].map((x,i)=>'<button class="'+(mode===i?'active':'')+'" onclick="mode='+i+';draw()">'+x+'</button>').join('')+'</div>'+board(mode,true)+'<div class="row"><button onclick="choices[mode]=-1;draw()">'+(choices[mode]<0?'<span style="color:#cc3d30">●</span> Unplaced':'Leave open')+'</button></div>'
+syncCut();syncVibration();syncScanner()
+}
+$('#labels').onclick=function(){this.textContent=document.body.classList.toggle('hide')?'Show labels':'Hide labels'}
+$('#prev').onclick=()=>{page--;draw()};$('#next').onclick=()=>{page++;draw()}
+onkeydown=e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')$('#next').click();if(e.key==='ArrowLeft')$('#prev').click()};draw()
+</script></html>
